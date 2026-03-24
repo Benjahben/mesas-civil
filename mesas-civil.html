@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mesas Civil — Tu Matrimonio</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f3ef;
+    --card: #ffffff;
+    --border: #e5e2dd;
+    --text: #2c2c2c;
+    --text-muted: #888;
+    --accent: #b08968;
+    --accent-light: #dbc1ac;
+    --novios: #8b5e3c;
+    --danger: #c0392b;
+    --success: #27ae60;
+    --warning: #e67e22;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+
+  /* ===== HEADER ===== */
+  header {
+    background: linear-gradient(135deg, var(--novios), var(--accent));
+    color: white; padding: 10px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+  }
+  header h1 { font-size: 1.2rem; font-weight: 600; letter-spacing: 0.5px; }
+  .header-stats { display: flex; gap: 16px; font-size: 0.8rem; opacity: 0.95; }
+  .header-stats span { white-space: nowrap; }
+  .header-actions { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .header-group { display: flex; gap: 4px; align-items: center; padding-right: 8px; border-right: 1px solid rgba(255,255,255,0.2); margin-right: 4px; }
+  .header-group:last-child { border-right: none; margin-right: 0; padding-right: 0; }
+  .btn { padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.78rem; font-weight: 500; transition: all 0.2s; }
+  .btn-primary { background: white; color: var(--novios); }
+  .btn-primary:hover { background: #f0ebe6; }
+  .btn-secondary { background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); }
+  .btn-secondary:hover { background: rgba(255,255,255,0.3); }
+  .btn-danger { background: var(--danger); color: white; }
+  #csvInput { display: none; }
+  .dropdown { position: relative; display: inline-block; }
+  .dropdown-toggle { display: flex; align-items: center; gap: 4px; }
+  .dropdown-toggle::after { content: '▾'; font-size: 0.65rem; }
+  .dropdown-menu { display: none; position: absolute; top: 100%; right: 0; margin-top: 4px; background: white; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); min-width: 160px; z-index: 100; overflow: hidden; }
+  .dropdown-menu.show { display: block; }
+  .dropdown-menu button, .dropdown-menu label { display: block; width: 100%; padding: 8px 14px; border: none; background: none; text-align: left; font-size: 0.8rem; cursor: pointer; color: var(--text); }
+  .dropdown-menu button:hover, .dropdown-menu label:hover { background: #f5f0eb; }
+  .dropdown-menu .danger { color: var(--danger); }
+  .dropdown-menu .danger:hover { background: #fdecea; }
+
+  /* ===== LAYOUT ===== */
+  .layout { display: flex; height: calc(100vh - 52px); }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar { width: 320px; min-width: 320px; background: var(--card); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  .sidebar-header { padding: 12px; border-bottom: 1px solid var(--border); }
+  .sidebar-header h2 { font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
+  .search-box { width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.82rem; outline: none; }
+  .search-box:focus { border-color: var(--accent); }
+  .filter-row { display: flex; gap: 3px; margin-top: 6px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .filter-btn { padding: 5px 10px; border: 1px solid var(--border); border-radius: 10px; background: white; font-size: 0.75rem; cursor: pointer; transition: all 0.2s; }
+  .filter-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .filter-btn.meta { background: #f0ebe6; font-weight: 600; border-color: var(--accent-light); }
+  .filter-btn.meta:hover { background: var(--accent-light); }
+  .sidebar-scroll { flex: 1; overflow-y: auto; }
+  .sidebar-section { padding: 0 6px 6px; }
+  .sidebar-section-header { padding: 8px 6px 4px; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); position: sticky; top: 0; background: var(--card); z-index: 2; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+  .guest-list { padding: 0; }
+  .sidebar-table { margin-bottom: 6px; border: 1px solid var(--border); border-radius: 8px; background: #fafafa; overflow: hidden; }
+  .sidebar-table.novios { border-color: var(--accent); }
+  .sidebar-table.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
+  .sidebar-table-header { padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; font-size: 0.78rem; }
+  .sidebar-table.novios .sidebar-table-header { background: linear-gradient(135deg, #f5ebe0, #e8d5c4); }
+  .sidebar-table-header:hover { background: #f0ebe6; }
+  .sidebar-table-header .st-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sidebar-table-header .st-count { font-size: 0.7rem; color: var(--text-muted); white-space: nowrap; }
+  .sidebar-table-header .st-count.warning { color: var(--danger); font-weight: 600; }
+  .sidebar-table-header .st-count.ok { color: var(--success); }
+  .st-cap-controls, .table-cap-controls { display: inline-flex; align-items: center; gap: 2px; }
+  .cap-btn, .cap-btn-floor { background: none; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-size: 0.7rem; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); padding: 0; line-height: 1; }
+  .cap-btn:hover, .cap-btn-floor:hover { background: var(--border); color: var(--text); }
+  .cap-btn-floor { font-size: 0.6rem; width: 16px; height: 16px; background: rgba(255,255,255,0.3); border-color: rgba(255,255,255,0.4); color: rgba(255,255,255,0.8); }
+  .cap-btn-floor:hover { background: rgba(255,255,255,0.5); color: #fff; }
+  .sidebar-table-body { padding: 2px 4px 4px; min-height: 24px; }
+  .sidebar-table-body .drop-placeholder-sm { color: var(--text-muted); font-size: 0.7rem; text-align: center; padding: 4px; border: 1px dashed var(--border); border-radius: 4px; margin: 2px; }
+  .guest-card { padding: 5px 8px; margin-bottom: 2px; border-radius: 5px; cursor: grab; font-size: 0.78rem; display: flex; align-items: center; gap: 6px; transition: all 0.15s; border: 1px solid transparent; user-select: none; }
+  .guest-card:hover { border-color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .guest-card.dragging { opacity: 0.4; }
+  .guest-card .guest-info { flex: 1; overflow: hidden; min-width: 0; }
+  .guest-card .guest-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .guest-card .guest-subname { font-size: 0.65rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .guest-card .guest-group { font-size: 0.65rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
+  .guest-badges { display: flex; gap: 2px; flex-shrink: 0; }
+  .guest-badge { font-size: 0.6rem; padding: 1px 5px; border-radius: 6px; background: #eee; white-space: nowrap; line-height: 1.4; }
+  .guest-badge.pendiente { background: #ffeaa7; }
+  .guest-card.is-pending { opacity: 0.75; border-left: 3px solid #f0c040; }
+  .partner-warning { font-size: 0.6rem; color: #e67e22; margin-left: 4px; white-space: nowrap; }
+  .guest-partner-link { font-size: 0.6rem; color: #e84393; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ===== FLOOR PLAN ===== */
+  .floor-container { flex: 1; position: relative; overflow: hidden; background: #ede9e3; }
+  .floor-plan {
+    position: absolute; top: 0; left: 0;
+    width: 5000px; height: 4000px;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(176,137,104,0.03) 0%, transparent 70%),
+      linear-gradient(rgba(0,0,0,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,0,0,0.02) 1px, transparent 1px);
+    background-size: 100% 100%, 40px 40px, 40px 40px;
+    cursor: grab;
+  }
+  .floor-plan.panning { cursor: grabbing; }
+
+  /* ===== VENUE SHAPES ===== */
+  .venue-svg { position: absolute; top: 0; left: 0; width: 5000px; height: 4000px; pointer-events: none; overflow: visible; }
+
+  /* ===== MOVABLE ELEMENTS (bar, buffet, lounge) ===== */
+  .venue-element {
+    position: absolute; z-index: 2; cursor: move;
+    user-select: none;
+  }
+  .venue-element .ve-body {
+    border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; font-size: 0.65rem; font-weight: 600; color: white;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15); padding: 4px 8px; text-align: center;
+    line-height: 1.3; min-width: 60px; min-height: 36px;
+  }
+  .venue-element.bar .ve-body { background: #6b4c3b; }
+  .venue-element.buffet .ve-body { background: #4a6741; }
+  .venue-element.lounge .ve-body { background: #4a5568; }
+  .venue-element .ve-label { font-size: 0.55rem; opacity: 0.8; margin-top: 1px; }
+  .venue-element:hover .ve-body { filter: brightness(1.1); }
+
+  /* ===== FLOOR TABLE ===== */
+  .floor-table { position: absolute; z-index: 1; }
+  .floor-table.selected .table-surface { border-color: #4a90d9; box-shadow: 0 0 0 3px rgba(74,144,217,0.3); }
+  .table-surface {
+    border: 2px solid var(--border); background: var(--card);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08); cursor: grab;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    user-select: none; transition: box-shadow 0.2s, border-color 0.2s;
+  }
+  .table-surface:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.12); }
+  .table-surface:active { cursor: grabbing; }
+  .floor-table.drag-over .table-surface { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+  .floor-table:not(.novios) .table-surface { width: 120px; height: 120px; border-radius: 50%; position: relative; }
+  .floor-table.rectangular:not(.novios) .table-surface { width: 200px; height: 70px; border-radius: 12px; position: relative; }
+  .floor-table.rectangular:not(.novios) .table-name-label { max-width: 180px; }
+  .floor-table.novios .table-surface { width: 380px; height: 80px; border-radius: 12px; border-color: var(--accent); background: linear-gradient(135deg, #faf5ef, #f0e6d8); }
+  .table-name-label { font-weight: 600; font-size: 0.7rem; cursor: pointer; text-align: center; line-height: 1.2; max-width: 80px; overflow: hidden; text-overflow: ellipsis; }
+  .table-name-label:hover { text-decoration: underline; }
+  .floor-table.novios .table-name-label { max-width: 200px; font-size: 0.8rem; color: var(--novios); }
+  .table-count { font-size: 0.6rem; color: var(--text-muted); cursor: pointer; }
+  .table-count.warning { color: var(--danger); font-weight: 600; }
+  .table-count.ok { color: var(--success); }
+  .table-delete-btn { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--danger); color: white; border: none; font-size: 0.6rem; cursor: pointer; display: none; align-items: center; justify-content: center; z-index: 5; line-height: 1; }
+  .floor-table.show-delete .table-delete-btn { display: flex; }
+
+  /* Seats */
+  .seat { position: absolute; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.45rem; font-weight: 600; cursor: grab; user-select: none; border: 2px solid rgba(255,255,255,0.8); box-shadow: 0 1px 4px rgba(0,0,0,0.15); transition: transform 0.15s, box-shadow 0.15s; text-align: center; line-height: 1.1; padding: 2px; overflow: hidden; word-break: break-word; white-space: normal; }
+  .seat:hover { transform: scale(1.15); box-shadow: 0 2px 8px rgba(0,0,0,0.25); z-index: 10; }
+  .seat.dragging { opacity: 0.4; }
+  .seat.is-pending { border: 2px dashed #f0c040; }
+  .seat .seat-remove { display: none; position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--danger); color: white; font-size: 0.5rem; border: none; cursor: pointer; align-items: center; justify-content: center; line-height: 1; z-index: 11; }
+  .seat.show-remove .seat-remove { display: flex; }
+  .seat .seat-partner { position: absolute; bottom: -3px; right: -3px; width: 14px; height: 14px; border-radius: 50%; background: #e84393; color: white; font-size: 7px; display: flex; align-items: center; justify-content: center; border: 1.5px solid white; line-height: 1; z-index: 5; pointer-events: none; }
+  .seat .seat-partner.warn { background: var(--warning); }
+
+  /* ===== ZOOM CONTROLS ===== */
+  .zoom-controls { position: absolute; bottom: 16px; right: 16px; display: flex; flex-direction: column; gap: 4px; z-index: 10; }
+  .zoom-btn { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: white; cursor: pointer; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  .zoom-btn:hover { background: #f5f5f5; }
+  .zoom-level { text-align: center; font-size: 0.7rem; color: var(--text-muted); background: white; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); }
+
+  /* Group colors */
+  .group-0 { background: #e8d5c4; } .group-1 { background: #d5e8d4; }
+  .group-2 { background: #dce8f5; } .group-3 { background: #f5dce8; }
+  .group-4 { background: #e8e4d5; } .group-5 { background: #d5e8e8; }
+  .group-6 { background: #f0e6d3; } .group-7 { background: #e0d5f0; }
+  .group-8 { background: #d5f0e6; } .group-9 { background: #f5e8d5; }
+  .group-10 { background: #d5ddf5; } .group-11 { background: #f5d5d5; }
+  .group-12 { background: #d5f5d5; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 500; display: flex; align-items: center; justify-content: center; }
+  .modal-card { background: white; border-radius: 12px; padding: 24px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+  .modal-card h3 { margin-bottom: 16px; font-size: 1.1rem; }
+  .modal-section { margin-bottom: 16px; }
+  .modal-section h4 { font-size: 0.85rem; margin-bottom: 6px; }
+  .modal-section ul { list-style: none; padding: 0; }
+  .modal-section li { font-size: 0.8rem; padding: 3px 8px; border-radius: 4px; margin-bottom: 2px; }
+  .modal-section.added li { background: #d4edda; }
+  .modal-section.removed li { background: #f8d7da; }
+  .modal-section.changed li { background: #fff3cd; }
+  .modal-close { margin-top: 12px; width: 100%; padding: 8px; border: none; border-radius: 6px; background: var(--accent); color: white; cursor: pointer; font-size: 0.85rem; }
+  .modal-close:hover { opacity: 0.9; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 10px 20px; background: #333; color: white; border-radius: 8px; font-size: 0.82rem; z-index: 1000; animation: fadeIn 0.3s; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  .toast.success { background: var(--success); }
+  .toast.warning { background: var(--warning); }
+  .toast.error { background: var(--danger); }
+  @keyframes fadeIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+
+  .empty-state { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: var(--text-muted); }
+  .empty-state h3 { margin-bottom: 6px; color: var(--text); }
+
+  .modal-input { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; margin: 8px 0 4px; outline: none; }
+  .modal-input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .modal-actions .btn { flex: 1; padding: 8px; font-size: 0.85rem; border: none; border-radius: 6px; cursor: pointer; }
+  .modal-btn-confirm { background: var(--accent); color: white; }
+  .modal-btn-confirm:hover { opacity: 0.9; }
+  .modal-btn-confirm.danger { background: var(--danger); }
+  .modal-btn-cancel { background: #eee; color: var(--text); }
+  .modal-btn-cancel:hover { background: #ddd; }
+  .modal-card p { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; line-height: 1.5; }
+  .modal-card .onboarding-actions { display: flex; gap: 8px; margin-top: 20px; }
+  .modal-card .onboarding-actions .btn { flex: 1; padding: 10px; font-size: 0.85rem; border: none; border-radius: 6px; cursor: pointer; }
+
+  /* Tooltips */
+  .seat-tooltip { position: fixed; z-index: 300; background: white; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); pointer-events: none; font-size: 0.75rem; white-space: nowrap; }
+  .seat-tooltip .st-name { font-weight: 600; font-size: 0.82rem; margin-bottom: 2px; }
+  .seat-tooltip .st-detail { color: var(--text-muted); font-size: 0.7rem; }
+  .table-tooltip { position: fixed; z-index: 200; background: white; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); max-width: 280px; pointer-events: none; font-size: 0.78rem; }
+  .table-tooltip h4 { font-size: 0.82rem; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .table-tooltip .tt-count { font-weight: 400; color: var(--text-muted); }
+  .table-tooltip ul { list-style: none; padding: 0; margin: 0; }
+  .table-tooltip li { padding: 2px 6px; border-radius: 3px; margin-bottom: 1px; display: flex; justify-content: space-between; gap: 8px; }
+  .table-tooltip li .tt-group { color: var(--text-muted); font-size: 0.7rem; white-space: nowrap; }
+
+  .floor-table.partner-highlight .table-surface { border-color: var(--warning); box-shadow: 0 0 0 3px rgba(230,126,34,0.3); }
+  .sidebar-table.partner-highlight { border-color: var(--warning); box-shadow: 0 0 0 2px rgba(230,126,34,0.3); }
+  .guest-card.assigned { opacity: 0.7; cursor: pointer; }
+  .guest-card.assigned:hover { opacity: 0.9; }
+  .guest-mesa-tag { font-size: 0.6rem; background: var(--accent-light); color: var(--novios); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="appTitle">Mesas — Civil</h1>
+  <div class="header-stats">
+    <span id="statTotal">0 invitados</span>
+    <span id="statAssigned">0 asignados</span>
+    <span id="statUnassigned">0 sin mesa</span>
+    <span id="statTables">0 mesas</span>
+    <span id="lastSaved" style="opacity:0.6"></span>
+    <span id="lastSync" style="opacity:0.6; display:none"></span>
+  </div>
+  <div class="header-actions">
+    <label class="btn btn-primary" for="csvInput">Cargar CSV</label>
+    <input type="file" id="csvInput" accept=".csv">
+    <button class="btn btn-secondary" onclick="addTable()">+ Mesa</button>
+    <button class="btn btn-primary" id="btnShare" onclick="createSharedRoom()">Compartir</button>
+    <button class="btn btn-secondary" id="btnSync" onclick="loadFromCloud()" style="display:none">Sincronizar</button>
+    <div class="dropdown">
+      <button class="btn btn-secondary dropdown-toggle" onclick="toggleDropdown('ddArchivo')">Archivo</button>
+      <div class="dropdown-menu" id="ddArchivo">
+        <label for="jsonInput">Cargar estado</label>
+        <input type="file" id="jsonInput" accept=".json" style="display:none">
+        <button onclick="exportJSON()">Guardar estado</button>
+        <button onclick="exportAssignments()">Exportar CSV</button>
+        <button onclick="printView()">Vista para imprimir</button>
+      </div>
+    </div>
+    <div class="dropdown">
+      <button class="btn btn-secondary dropdown-toggle" onclick="toggleDropdown('ddHerram')">Herramientas</button>
+      <div class="dropdown-menu" id="ddHerram">
+        <button onclick="resetTablePositions()">Reposicionar mesas</button>
+        <button onclick="toggleVenueLabels()">Mostrar/ocultar plano</button>
+        <button class="danger" onclick="resetAll()">Reset todo</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <input type="text" class="search-box" placeholder="Buscar por nombre o grupo..." id="searchInput" oninput="renderSidebar()">
+      <div class="filter-row" id="filterRow"></div>
+    </div>
+    <div class="sidebar-scroll">
+      <div class="sidebar-section">
+        <div class="sidebar-section-header">Sin mesa (<span id="unassignedCount">0</span>)</div>
+        <div class="guest-list" id="guestList"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-section-header" onclick="document.getElementById('tableListBody').style.display = document.getElementById('tableListBody').style.display === 'none' ? 'block' : 'none'; this.querySelector('.toggle-icon').textContent = document.getElementById('tableListBody').style.display === 'none' ? '▸' : '▾'" style="cursor:pointer"><span class="toggle-icon">▸</span> Mesas (<span id="tableListCount">0</span>)</div>
+        <div id="tableListBody" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="floor-container" id="floorContainer">
+    <div class="floor-plan" id="floorPlan">
+
+      <!-- ===== VENUE SVG (Civil floor plan) ===== -->
+      <svg class="venue-svg" id="venueSvg">
+
+        <!-- ── QUINCHO (top hall, 6 mesas) ── -->
+        <rect x="60" y="40" width="1440" height="380" rx="10" fill="rgba(245,240,232,0.85)" stroke="#b8a890" stroke-width="2"/>
+        <text x="760" y="72" text-anchor="middle" fill="#6a5040" font-size="13" font-weight="600" font-family="Segoe UI,system-ui,sans-serif" letter-spacing="3">QUINCHO</text>
+        <text x="760" y="90" text-anchor="middle" fill="#9a8070" font-size="10" font-family="Segoe UI,system-ui,sans-serif">6 mesas</text>
+
+        <!-- Escaleras izquierda -->
+        <rect x="60" y="40" width="140" height="380" rx="0" fill="rgba(200,190,175,0.3)" stroke="#b8a890" stroke-width="1"/>
+        <text x="130" y="225" text-anchor="middle" fill="#7a6a58" font-size="10" font-family="Segoe UI,system-ui,sans-serif" font-weight="600">ESCALERAS</text>
+        <!-- stair lines left -->
+        <line x1="68" y1="90"  x2="192" y2="90"  stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="68" y1="130" x2="192" y2="130" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="68" y1="170" x2="192" y2="170" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="68" y1="210" x2="192" y2="210" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="68" y1="250" x2="192" y2="250" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="68" y1="290" x2="192" y2="290" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="68" y1="330" x2="192" y2="330" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="68" y1="370" x2="192" y2="370" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="130" y1="40"  x2="130" y2="420" stroke="#c8b898" stroke-width="0.8"/>
+
+        <!-- Escaleras derecha -->
+        <rect x="1360" y="40" width="140" height="380" rx="0" fill="rgba(200,190,175,0.3)" stroke="#b8a890" stroke-width="1"/>
+        <text x="1430" y="225" text-anchor="middle" fill="#7a6a58" font-size="10" font-family="Segoe UI,system-ui,sans-serif" font-weight="600">ESCALERAS</text>
+        <!-- stair lines right -->
+        <line x1="1368" y1="90"  x2="1492" y2="90"  stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="1368" y1="130" x2="1492" y2="130" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="1368" y1="170" x2="1492" y2="170" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="1368" y1="210" x2="1492" y2="210" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="1368" y1="250" x2="1492" y2="250" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="1368" y1="290" x2="1492" y2="290" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="1368" y1="330" x2="1492" y2="330" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="1368" y1="370" x2="1492" y2="370" stroke="#c8b898" stroke-width="0.8"/>
+        <line x1="1430" y1="40"  x2="1430" y2="420" stroke="#c8b898" stroke-width="0.8"/>
+
+        <!-- ── JARDÍN (below quincho) ── -->
+        <rect x="60" y="460" width="1440" height="580" rx="10" fill="rgba(144,190,120,0.10)" stroke="#a0b890" stroke-width="1.5" stroke-dasharray="7 4"/>
+        <text x="760" y="500" text-anchor="middle" fill="#5a7a4a" font-size="13" font-weight="600" font-family="Segoe UI,system-ui,sans-serif" letter-spacing="3">JARDÍN</text>
+        <text x="760" y="518" text-anchor="middle" fill="#6a8a5a" font-size="10" font-family="Segoe UI,system-ui,sans-serif">lounges + 2 mesas jardín</text>
+
+        <!-- Mesa Jardín 1 label zone -->
+        <text x="280" y="560" text-anchor="middle" fill="#7a8a6a" font-size="10" font-family="Segoe UI,system-ui,sans-serif" font-weight="500">Mesa Jardín 1</text>
+
+        <!-- Mesa Jardín 2 label zone -->
+        <text x="1240" y="560" text-anchor="middle" fill="#7a8a6a" font-size="10" font-family="Segoe UI,system-ui,sans-serif" font-weight="500">Mesa Jardín 2</text>
+
+        <!-- ── PISCINA (bottom) ── -->
+        <rect x="280" y="920" width="960" height="100" rx="8" fill="rgba(180,220,240,0.35)" stroke="#80b4c8" stroke-width="1.5"/>
+        <text x="760" y="978" text-anchor="middle" fill="#3a6a80" font-size="12" font-family="Segoe UI,system-ui,sans-serif" font-weight="500">PISCINA</text>
+
+      </svg>
+
+      <!-- Movable: Bar (rectangular) -->
+      <div class="venue-element bar" id="ve-bar" style="left:215px;top:55px">
+        <div class="ve-body" style="width:90px;height:40px;border-radius:6px;flex-direction:row;gap:5px">🍷 BAR</div>
+      </div>
+      <!-- Movable: Buffet (rectangular) -->
+      <div class="venue-element buffet" id="ve-buffet" style="left:1150px;top:55px">
+        <div class="ve-body" style="width:110px;height:40px;border-radius:6px;flex-direction:row;gap:5px">🍽 BUFFET</div>
+      </div>
+      <!-- Movable: Lounge 1 -->
+      <div class="venue-element lounge" id="ve-lounge1" style="left:120px;top:620px">
+        <div class="ve-body" style="width:100px;height:50px;border-radius:8px">🛋 LOUNGE 1</div>
+      </div>
+      <!-- Movable: Lounge 2 -->
+      <div class="venue-element lounge" id="ve-lounge2" style="left:1300px;top:620px">
+        <div class="ve-body" style="width:100px;height:50px;border-radius:8px">🛋 LOUNGE 2</div>
+      </div>
+    </div>
+
+    <div class="empty-state" id="emptyState">
+      <h3>Carga el CSV para comenzar</h3>
+      <p>Las mesas se pueden arrastrar en el plano</p>
+    </div>
+    <div class="zoom-controls">
+      <button class="zoom-btn" onclick="zoomIn()">+</button>
+      <div class="zoom-level" id="zoomLevel">100%</div>
+      <button class="zoom-btn" onclick="zoomOut()">−</button>
+      <button class="zoom-btn" onclick="zoomFit()" title="Ajustar vista">⊞</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============ DROPDOWN ============
+function toggleDropdown(id) {
+  const menu = document.getElementById(id);
+  const wasOpen = menu.classList.contains('show');
+  document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+  if (!wasOpen) menu.classList.add('show');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.dropdown')) document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
+});
+
+// ============ STATE ============
+let guests = [];
+let tables = [];
+let groupNames = [];
+let activeFilters = new Set();
+let tableCounter = 0;
+const STORAGE_KEY = 'matrimonio_civil_v1';
+const GUEST_KEY = 'matrimonio_civil_guests_v1';
+const VENUE_KEY = 'matrimonio_civil_venue_v1';
+
+// ============ UNDO ============
+let undoState = null;
+function saveUndo() {
+  undoState = { guests: JSON.parse(JSON.stringify(guests)), tables: JSON.parse(JSON.stringify(tables)), tableCounter };
+}
+function undo() {
+  if (!undoState) { showToast('Nada que deshacer', 'warning'); return; }
+  guests = undoState.guests; tables = undoState.tables; tableCounter = undoState.tableCounter;
+  undoState = null;
+  groupNames = [...new Set(guests.map(g => g.group).filter(Boolean))].sort();
+  saveState(); renderAll();
+  showToast('Acción deshecha');
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+});
+
+// ============ MODALS ============
+function showModal(html) {
+  document.querySelector('.modal-overlay')?.remove();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+  const card = document.createElement('div');
+  card.className = 'modal-card';
+  card.innerHTML = html;
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+  return { overlay, card };
+}
+function showInputModal(title, defaultVal, callback) {
+  const { overlay, card } = showModal(`<h3>${title}</h3><input class="modal-input" type="text" value="${defaultVal}"><div class="modal-actions"><button class="btn modal-btn-cancel">Cancelar</button><button class="btn modal-btn-confirm">Aceptar</button></div>`);
+  const input = card.querySelector('.modal-input');
+  setTimeout(() => { input.focus(); input.select(); }, 50);
+  const submit = () => { const v = input.value.trim(); overlay.remove(); if (v) callback(v); };
+  input.onkeydown = (e) => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') overlay.remove(); };
+  card.querySelector('.modal-btn-cancel').onclick = () => overlay.remove();
+  card.querySelector('.modal-btn-confirm').onclick = submit;
+}
+function showConfirmModal(title, message, confirmText, onConfirm, isDanger) {
+  const { overlay, card } = showModal(`<h3>${title}</h3><p>${message}</p><div class="modal-actions"><button class="btn modal-btn-cancel">Cancelar</button><button class="btn modal-btn-confirm${isDanger ? ' danger' : ''}">${confirmText}</button></div>`);
+  card.querySelector('.modal-btn-cancel').onclick = () => overlay.remove();
+  card.querySelector('.modal-btn-confirm').onclick = () => { overlay.remove(); onConfirm(); };
+}
+
+// ============ TOOLTIPS ============
+let tooltipEl = null, tooltipTimeout = null;
+const groupColorMap = { 'group-0':'#e8d5c4','group-1':'#d5e8d4','group-2':'#dce8f5','group-3':'#f5dce8','group-4':'#e8e4d5','group-5':'#d5e8e8','group-6':'#f0e6d3','group-7':'#e0d5f0','group-8':'#d5f0e6','group-9':'#f5e8d5','group-10':'#d5ddf5','group-11':'#f5d5d5','group-12':'#d5f5d5' };
+
+function showTableTooltip(tableId, e) {
+  clearTimeout(tooltipTimeout);
+  tooltipTimeout = setTimeout(() => {
+    const table = tables.find(t => t.id === tableId);
+    if (!table || draggingTable) return;
+    hideTableTooltip();
+    const cap = getTableCapacity(table);
+    let html = `<h4>${table.name} <span class="tt-count">${table.guestIds.length}/${cap}</span></h4>`;
+    if (table.guestIds.length === 0) { html += '<div style="color:var(--text-muted);font-size:0.75rem">Mesa vacía</div>'; }
+    else {
+      html += '<ul>';
+      table.guestIds.forEach(gid => {
+        const g = guests.find(x => x.id === gid); if (!g) return;
+        const bg = groupColorMap[getGroupColor(g.group)] || '#f5f5f5';
+        html += `<li style="background:${bg}"><span>${g.fullName}</span><span class="tt-group">${g.group}</span></li>`;
+      });
+      html += '</ul>';
+    }
+    tooltipEl = document.createElement('div');
+    tooltipEl.className = 'table-tooltip';
+    tooltipEl.innerHTML = html;
+    document.body.appendChild(tooltipEl);
+    const rect = tooltipEl.getBoundingClientRect();
+    let x = e.clientX + 12, y = e.clientY + 12;
+    if (x + rect.width > window.innerWidth) x = e.clientX - rect.width - 12;
+    if (y + rect.height > window.innerHeight) y = e.clientY - rect.height - 12;
+    tooltipEl.style.left = x + 'px'; tooltipEl.style.top = y + 'px';
+  }, 150);
+}
+function hideTableTooltip() { clearTimeout(tooltipTimeout); if (tooltipEl) { tooltipEl.remove(); tooltipEl = null; } }
+
+let seatTooltipEl = null;
+function showSeatTooltip(guestId, tableId, e) {
+  hideSeatTooltip();
+  const g = guests.find(x => x.id === guestId);
+  const t = tables.find(x => x.id === tableId);
+  if (!g) return;
+  seatTooltipEl = document.createElement('div');
+  seatTooltipEl.className = 'seat-tooltip';
+  seatTooltipEl.innerHTML = `<div class="st-name">${g.fullName}</div>${g.nickname && g.nickname !== g.fullName ? `<div class="st-detail">"${g.nickname}"</div>` : ''}<div class="st-detail">${g.group}${t ? ' — ' + t.name : ''}</div>`;
+  document.body.appendChild(seatTooltipEl);
+  positionSeatTooltip(e);
+}
+function positionSeatTooltip(e) {
+  if (!seatTooltipEl) return;
+  const rect = seatTooltipEl.getBoundingClientRect();
+  let x = e.clientX + 10, y = e.clientY - rect.height - 10;
+  if (y < 4) y = e.clientY + 14;
+  if (x + rect.width > window.innerWidth) x = e.clientX - rect.width - 10;
+  seatTooltipEl.style.left = x + 'px'; seatTooltipEl.style.top = y + 'px';
+}
+function hideSeatTooltip() { if (seatTooltipEl) { seatTooltipEl.remove(); seatTooltipEl = null; } }
+
+// ============ PAN & ZOOM ============
+let scale = 1, panX = 0, panY = 0, isPanning = false, panStartX, panStartY;
+const floorPlan = document.getElementById('floorPlan');
+const floorContainer = document.getElementById('floorContainer');
+
+function updateFloorTransform() {
+  floorPlan.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+  floorPlan.style.transformOrigin = '0 0';
+  document.getElementById('zoomLevel').textContent = `${Math.round(scale * 100)}%`;
+}
+floorContainer.addEventListener('mousedown', (e) => {
+  if (e.target === floorPlan || e.target.classList.contains('venue-svg') || e.target.nodeName === 'svg' || e.target.nodeName === 'rect' || e.target.nodeName === 'text' || e.target.nodeName === 'ellipse' || e.target.nodeName === 'line' || e.target === floorContainer) {
+    isPanning = true; panStartX = e.clientX - panX; panStartY = e.clientY - panY;
+    floorPlan.classList.add('panning'); e.preventDefault();
+  }
+});
+window.addEventListener('mousemove', (e) => { if (isPanning) { panX = e.clientX - panStartX; panY = e.clientY - panStartY; updateFloorTransform(); } });
+window.addEventListener('mouseup', () => { isPanning = false; floorPlan.classList.remove('panning'); });
+floorContainer.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (e.ctrlKey) {
+    const rect = floorContainer.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left, mouseY = e.clientY - rect.top;
+    const worldX = (mouseX - panX) / scale, worldY = (mouseY - panY) / scale;
+    const delta = e.deltaY > 0 ? 0.95 : 1.05;
+    scale = Math.max(0.2, Math.min(3, scale * delta));
+    panX = mouseX - worldX * scale; panY = mouseY - worldY * scale;
+  } else { panX -= e.deltaX; panY -= e.deltaY; }
+  updateFloorTransform();
+}, { passive: false });
+
+function zoomIn() { scale = Math.min(3, scale * 1.2); updateFloorTransform(); }
+function zoomOut() { scale = Math.max(0.2, scale / 1.2); updateFloorTransform(); }
+function zoomFit() {
+  const rect = floorContainer.getBoundingClientRect();
+  const venueW = 1560, venueH = 1080;
+  scale = Math.min(rect.width / venueW, rect.height / venueH) * 0.88;
+  panX = (rect.width - venueW * scale) / 2;
+  panY = (rect.height - venueH * scale) / 2;
+  updateFloorTransform();
+}
+
+// ============ MOVABLE VENUE ELEMENTS ============
+function initVenueElements() {
+  const saved = localStorage.getItem(VENUE_KEY);
+  if (saved) {
+    try {
+      const positions = JSON.parse(saved);
+      Object.entries(positions).forEach(([id, pos]) => {
+        const el = document.getElementById(id);
+        if (el) { el.style.left = pos.x + 'px'; el.style.top = pos.y + 'px'; }
+      });
+    } catch(e) {}
+  }
+  document.querySelectorAll('.venue-element').forEach(el => {
+    el.addEventListener('mousedown', startVenueDrag);
+  });
+}
+
+let draggingVenue = null, venueOffX = 0, venueOffY = 0;
+function startVenueDrag(e) {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  draggingVenue = e.currentTarget;
+  const rect = draggingVenue.getBoundingClientRect();
+  venueOffX = (e.clientX - rect.left) / scale;
+  venueOffY = (e.clientY - rect.top) / scale;
+  document.addEventListener('mousemove', onVenueDrag);
+  document.addEventListener('mouseup', stopVenueDrag);
+}
+function onVenueDrag(e) {
+  if (!draggingVenue) return;
+  const floorRect = floorPlan.getBoundingClientRect();
+  const newX = (e.clientX - floorRect.left) / scale - venueOffX;
+  const newY = (e.clientY - floorRect.top) / scale - venueOffY;
+  draggingVenue.style.left = Math.max(0, newX) + 'px';
+  draggingVenue.style.top = Math.max(0, newY) + 'px';
+}
+function stopVenueDrag() {
+  if (draggingVenue) {
+    const positions = {};
+    document.querySelectorAll('.venue-element').forEach(el => {
+      positions[el.id] = { x: parseInt(el.style.left), y: parseInt(el.style.top) };
+    });
+    localStorage.setItem(VENUE_KEY, JSON.stringify(positions));
+  }
+  draggingVenue = null;
+  document.removeEventListener('mousemove', onVenueDrag);
+  document.removeEventListener('mouseup', stopVenueDrag);
+}
+
+function toggleVenueLabels() {
+  const svg = document.getElementById('venueSvg');
+  svg.style.display = svg.style.display === 'none' ? '' : 'none';
+}
+
+// ============ CSV LOADING ============
+document.getElementById('csvInput').addEventListener('change', function(e) {
+  const file = e.target.files[0]; if (!file) return;
+  Papa.parse(file, {
+    header: true, skipEmptyLines: true,
+    complete: function(results) {
+      if (results.data.length > 0) {
+        const cols = Object.keys(results.data[0]);
+        const required = ['ID', 'Estado'];
+        const missing = required.filter(r => !cols.includes(r));
+        if (missing.length > 0) { showToast(`CSV inválido: faltan columnas ${missing.join(', ')}`, 'error'); e.target.value = ''; return; }
+      }
+      processCSV(results.data); e.target.value = '';
+    },
+    error: function(err) { showToast('Error al leer CSV: ' + err.message, 'error'); e.target.value = ''; }
+  });
+});
+
+function processCSV(rows) {
+  const newGuests = [];
+  let placeholderCount = 0;
+  rows.forEach(row => {
+    const id = (row['ID'] || '').trim();
+    if (!id) return;
+    const estado = (row['Estado'] || '').trim();
+    if (estado === 'No asiste') return;
+
+    // Accept guests if Lista comida=1 OR no Lista comida column at all
+    const listaComida = (row['Lista comida'] || '').trim();
+    const listaCamping = (row['Lista camping'] || '').trim();
+    const hasFilter = listaComida !== '' || listaCamping !== '';
+    if (hasFilter && listaComida !== '1' && listaCamping !== '1') return;
+
+    const name = (row['Nombre'] || '').trim();
+    const surname = (row['Apellidos'] || '').trim();
+    const fullName = (row['Nombre Completo'] || '').trim();
+    const group = (row['Dueño'] || row['Grupo'] || '').trim();
+    let displayName = fullName || `${name} ${surname}`.trim();
+    if (!displayName) { placeholderCount++; displayName = `[Por confirmar ${placeholderCount}]${group ? ' - ' + group : ''}`; }
+
+    const nickname = (row['Sobrenombre'] || '').trim();
+    const isChild = (row['Niño'] || '').trim() === '1' || (row['Niño'] || '').trim().toLowerCase() === 'true';
+    const esParejaVal = (row['Es pareja'] || '').trim();
+    const isPartner = esParejaVal !== '' && esParejaVal.toUpperCase() !== 'FALSE';
+    const partnerId = (isPartner && esParejaVal.toUpperCase() !== 'TRUE') ? esParejaVal : '';
+    const isPending = estado.toLowerCase().includes('pendiente') || estado.toLowerCase().includes('invitado');
+
+    newGuests.push({ id, name, surname, fullName: displayName, nickname, group, estado, isChild, isPartner, partnerId, isPending });
+  });
+
+  const isFirstLoad = guests.length === 0;
+  const existingIds = new Set(guests.map(g => g.id));
+  const newIds = new Set(newGuests.map(g => g.id));
+  const changelog = { added: [], removed: [], changed: [] };
+
+  newGuests.forEach(ng => {
+    const existing = guests.find(g => g.id === ng.id);
+    if (existing) { if (existing.estado !== ng.estado) changelog.changed.push({ name: ng.fullName, from: existing.estado, to: ng.estado }); Object.assign(existing, ng); }
+  });
+  newGuests.forEach(ng => { if (!existingIds.has(ng.id)) { guests.push(ng); changelog.added.push({ name: ng.fullName, group: ng.group }); } });
+
+  const removedIds = [];
+  guests = guests.filter(g => {
+    if (!newIds.has(g.id)) { changelog.removed.push({ name: g.fullName }); removedIds.push(g.id); return false; }
+    return true;
+  });
+  if (removedIds.length > 0) tables.forEach(t => { t.guestIds = t.guestIds.filter(id => !removedIds.includes(id)); });
+
+  groupNames = [...new Set(guests.map(g => g.group).filter(Boolean))].sort();
+  saveState(); renderAll();
+
+  const totalChanges = changelog.added.length + changelog.removed.length + changelog.changed.length;
+  if (isFirstLoad) {
+    const { overlay } = showModal(`<h3>${guests.length} invitados cargados</h3><p>¿Cómo quieres organizar las mesas?</p><div class="onboarding-actions"><button class="btn modal-btn-cancel" id="onb-manual">Crear manualmente</button><button class="btn modal-btn-confirm" id="onb-auto">Auto-agrupar</button></div>`);
+    document.getElementById('onb-manual').onclick = () => { overlay.remove(); zoomFit(); };
+    document.getElementById('onb-auto').onclick = () => { overlay.remove(); doAutoAssign(); };
+  } else if (totalChanges === 0) {
+    showToast('CSV recargado sin cambios');
+  } else {
+    showToast(`CSV actualizado: +${changelog.added.length} nuevos, −${changelog.removed.length} removidos`, 'success');
+  }
+}
+
+// ============ CLOUD SYNC ============
+const CLOUD_BASE = 'https://jsonblob.com/api/jsonBlob';
+const CLOUD_ID = location.hash.slice(1);
+let CLOUD_URL = CLOUD_ID ? `${CLOUD_BASE}/${CLOUD_ID}` : null;
+let _cloudSaveTimeout, _isSyncing = false, _cloudPollInterval;
+
+function _updateSyncTime() {
+  const now = new Date();
+  const syncEl = document.getElementById('lastSync');
+  if (syncEl) syncEl.textContent = `Sync ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+}
+function saveToCloud() {
+  if (!CLOUD_URL || _isSyncing) return;
+  clearTimeout(_cloudSaveTimeout);
+  _cloudSaveTimeout = setTimeout(async () => {
+    try {
+      const res = await fetch(CLOUD_URL, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ tables, tableCounter, activeFilters: [...activeFilters], guests }) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      _updateSyncTime();
+    } catch (e) { console.warn('Cloud save failed:', e); }
+  }, 500);
+}
+async function loadFromCloud() {
+  if (!CLOUD_URL || _isSyncing) return;
+  _isSyncing = true;
+  try {
+    const res = await fetch(CLOUD_URL, { headers: { 'Accept': 'application/json' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data && data.tables) {
+      tables = data.tables || []; tableCounter = data.tableCounter || 0;
+      guests = data.guests || []; activeFilters = new Set(data.activeFilters || []);
+      tables.forEach(t => { if (!t.shape) t.shape = 'round'; });
+      groupNames = [...new Set(guests.map(g => g.group).filter(Boolean))].sort();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tables, tableCounter, activeFilters: [...activeFilters] }));
+      localStorage.setItem(GUEST_KEY, JSON.stringify(guests));
+      renderAll(); _updateSyncTime();
+    }
+  } catch (e) { console.warn('Cloud load failed:', e); }
+  _isSyncing = false;
+}
+async function createSharedRoom() {
+  try {
+    showToast('Creando sala compartida...');
+    const res = await fetch(CLOUD_BASE, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ tables, tableCounter, activeFilters: [...activeFilters], guests }) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const loc = res.headers.get('Location');
+    if (!loc) throw new Error('No se recibió ID');
+    const id = loc.split('/').pop();
+    location.hash = id;
+    CLOUD_URL = `${CLOUD_BASE}/${id}`;
+    startCloudPolling(); updateCloudUI();
+    const shareUrl = location.href;
+    showToast('¡Sala creada! Link copiado.', 'success');
+    try { await navigator.clipboard.writeText(shareUrl); } catch(e) { prompt('Comparte este link:', shareUrl); }
+  } catch (e) { showToast('Error: ' + e.message, 'warning'); }
+}
+function startCloudPolling() {
+  if (_cloudPollInterval) clearInterval(_cloudPollInterval);
+  _cloudPollInterval = setInterval(loadFromCloud, 10000);
+}
+function updateCloudUI() {
+  const shareBtn = document.getElementById('btnShare'), syncBtn = document.getElementById('btnSync'), syncStatus = document.getElementById('lastSync');
+  if (CLOUD_URL) { if (shareBtn) shareBtn.style.display = 'none'; if (syncBtn) syncBtn.style.display = ''; if (syncStatus) syncStatus.style.display = ''; }
+  else { if (shareBtn) shareBtn.style.display = ''; if (syncBtn) syncBtn.style.display = 'none'; if (syncStatus) syncStatus.style.display = 'none'; }
+}
+
+// ============ PERSISTENCE ============
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ tables, tableCounter, activeFilters: [...activeFilters] }));
+    localStorage.setItem(GUEST_KEY, JSON.stringify(guests));
+  } catch (e) { showToast('No se pudo guardar. Exporta JSON.', 'warning'); return; }
+  const now = new Date();
+  document.getElementById('lastSaved').textContent = `Guardado ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  saveToCloud();
+}
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) { const s = JSON.parse(saved); tables = s.tables || []; tableCounter = s.tableCounter || 0; tables.forEach(t => { if (!t.shape) t.shape = 'round'; }); if (s.activeFilters) s.activeFilters.forEach(f => activeFilters.add(f)); }
+    const sg = localStorage.getItem(GUEST_KEY);
+    if (sg) { guests = JSON.parse(sg); groupNames = [...new Set(guests.map(g => g.group).filter(Boolean))].sort(); }
+  } catch (e) { console.error('Error loading state:', e); }
+  if (CLOUD_URL) loadFromCloud();
+}
+
+// ============ TABLE MANAGEMENT ============
+// Default positions: 6 inside Quincho, 2 in Jardín (Mesa Jardín 1 & 2)
+const CIVIL_TABLE_POSITIONS = [
+  { x: 260, y: 150 }, { x: 530, y: 150 }, { x: 800, y: 150 },   // Quincho top row
+  { x: 260, y: 290 }, { x: 530, y: 290 }, { x: 800, y: 290 },   // Quincho bottom row
+  { x: 180, y: 590 },   // Mesa Jardín 1 (left garden)
+  { x: 1140, y: 590 },  // Mesa Jardín 2 (right garden)
+];
+
+function nextTablePosition() {
+  const idx = tables.length;
+  if (idx < CIVIL_TABLE_POSITIONS.length) return CIVIL_TABLE_POSITIONS[idx];
+  const cols = 5, spacingX = 310, spacingY = 400;
+  return { x: 100 + (idx % cols) * spacingX, y: 650 + Math.floor(idx / cols) * spacingY };
+}
+
+function addTable(name) {
+  tableCounter++;
+  const pos = nextTablePosition();
+  // Default capacity 12 for civil (tables of 12)
+  const table = { id: `table-${tableCounter}`, name: name || `Mesa ${tableCounter}`, isNovios: false, capacity: 12, guestIds: [], x: pos.x, y: pos.y, shape: 'round' };
+  tables.push(table);
+  saveState(); renderAll();
+  return table;
+}
+
+function deleteTable(tableId) {
+  const table = tables.find(t => t.id === tableId);
+  if (!table) return;
+  if (table.isNovios) { showToast('La mesa de novios no se puede eliminar', 'warning'); return; }
+  if (table.guestIds.length > 0) {
+    const names = table.guestIds.slice(0, 5).map(gid => { const g = guests.find(x => x.id === gid); return g ? g.fullName : '?'; }).join(', ');
+    const more = table.guestIds.length > 5 ? ` y ${table.guestIds.length - 5} más` : '';
+    showConfirmModal(`Eliminar "${table.name}"?`, `${table.guestIds.length} invitados quedarán sin mesa: ${names}${more}`, 'Sí, eliminar', () => { saveUndo(); tables = tables.filter(t => t.id !== tableId); saveState(); renderAll(); }, true);
+  } else { saveUndo(); tables = tables.filter(t => t.id !== tableId); saveState(); renderAll(); }
+}
+
+function renameTable(tableId) {
+  const table = tables.find(t => t.id === tableId);
+  if (!table) return;
+  showInputModal('Nombre de la mesa:', table.name, (newName) => { if (newName) { table.name = newName; saveState(); renderAll(); } });
+}
+
+function changeTableCapacity(tableId, delta) {
+  const table = tables.find(t => t.id === tableId);
+  if (!table) return;
+  const cap = getTableCapacity(table);
+  const minCap = Math.max(1, table.guestIds.length);
+  const newCap = cap + delta;
+  if (newCap < minCap) { showToast(`Mínimo ${minCap}`, 'warning'); return; }
+  table.capacity = newCap;
+  saveState(); renderAll();
+}
+
+function getTableCapacity(table) {
+  return table.capacity || (table.isNovios ? 26 : 12);
+}
+
+function removeGuestFromTable(guestId) {
+  saveUndo();
+  tables.forEach(t => { t.guestIds = t.guestIds.filter(id => id !== guestId); });
+  saveState(); renderAll();
+}
+
+function getUnassignedGuests() {
+  const assignedIds = new Set(tables.flatMap(t => t.guestIds));
+  return guests.filter(g => !assignedIds.has(g.id));
+}
+
+function getGroupColor(group) {
+  const idx = groupNames.indexOf(group);
+  return idx >= 0 ? `group-${idx % 13}` : '';
+}
+
+// ============ CIVIL DEFAULT TABLE LAYOUT ============
+function resetTablePositions() {
+  showConfirmModal('Reposicionar mesas', 'Esto moverá todas las mesas a las posiciones por defecto del plano del civil (6 adentro, 2 en el borde del pasto).', 'Reposicionar', () => {
+    tables.forEach((t, i) => {
+      const pos = i < CIVIL_TABLE_POSITIONS.length ? CIVIL_TABLE_POSITIONS[i] : { x: 100 + (i % 5) * 310, y: 650 + Math.floor(i / 5) * 400 };
+      t.x = pos.x; t.y = pos.y;
+    });
+    saveState(); renderAll(); zoomFit();
+    showToast('Mesas reposicionadas');
+  });
+}
+
+// ============ AUTO ASSIGN ============
+function doAutoAssign() {
+  saveUndo();
+  const unassigned = getUnassignedGuests();
+  const byGroup = {};
+  unassigned.forEach(g => { const grp = g.group || 'Sin grupo'; if (!byGroup[grp]) byGroup[grp] = []; byGroup[grp].push(g); });
+  const CAP = 12;
+  const bigGroups = {}, smallGroups = {};
+  Object.entries(byGroup).forEach(([name, gs]) => { if (gs.length >= 8) bigGroups[name] = gs; else smallGroups[name] = gs; });
+
+  Object.entries(bigGroups).forEach(([groupName, groupGuests]) => {
+    let chunk = 0;
+    for (let i = 0; i < groupGuests.length; i += CAP) {
+      chunk++;
+      const slice = groupGuests.slice(i, i + CAP);
+      const suffix = groupGuests.length > CAP ? ` (${chunk})` : '';
+      const table = addTable(`${groupName}${suffix}`);
+      table.guestIds = slice.map(g => g.id);
+    }
+  });
+
+  const smallEntries = Object.entries(smallGroups);
+  let currentBatch = [], currentNames = [], lastSmallTable = null;
+  smallEntries.forEach(([name, gs]) => {
+    currentBatch.push(...gs); currentNames.push(name);
+    while (currentBatch.length >= CAP) {
+      const slice = currentBatch.splice(0, CAP);
+      const table = addTable(currentNames.join(' + '));
+      table.guestIds = slice.map(g => g.id);
+      lastSmallTable = table; currentNames = [];
+    }
+  });
+  if (currentBatch.length > 0) {
+    if (currentBatch.length >= 8 || !lastSmallTable) {
+      const table = addTable(currentNames.join(' + ')); table.guestIds = currentBatch.map(g => g.id);
+    } else { currentBatch.forEach(g => lastSmallTable.guestIds.push(g.id)); }
+  }
+
+  saveState(); renderAll(); resetTablePositions();
+  showToast(`Auto-agrupado: ${Object.keys(byGroup).length} grupos`, 'success');
+}
+
+// ============ EXPORT ============
+function exportAssignments() {
+  let csv = 'Mesa,Nombre,Grupo,Estado\n';
+  tables.forEach(t => { t.guestIds.forEach(gid => { const g = guests.find(x => x.id === gid); if (g) csv += `"${t.name}","${g.fullName}","${g.group}","${g.estado}"\n`; }); });
+  getUnassignedGuests().forEach(g => { csv += `"SIN MESA","${g.fullName}","${g.group}","${g.estado}"\n`; });
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mesas_civil.csv'; a.click();
+  showToast('CSV exportado');
+}
+
+function printView() {
+  const groupColors = { 'group-0':'#e8d5c4','group-1':'#d5e8d4','group-2':'#dce8f5','group-3':'#f5dce8','group-4':'#e8e4d5','group-5':'#d5e8e8','group-6':'#f0e6d3','group-7':'#e0d5f0','group-8':'#d5f0e6','group-9':'#f5e8d5','group-10':'#d5ddf5','group-11':'#f5d5d5','group-12':'#d5f5d5' };
+  const sorted = [...tables].sort((a, b) => a.name.localeCompare(b.name));
+  const unassigned = getUnassignedGuests();
+  const title = document.getElementById('appTitle').textContent;
+  let html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${title}</title><style>body{font-family:'Segoe UI',system-ui,sans-serif;padding:24px;color:#2c2c2c}h1{text-align:center;font-size:1.4rem;color:#8b5e3c;margin-bottom:4px}.subtitle{text-align:center;color:#888;margin-bottom:20px;font-size:0.9rem}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{border:1px solid #e5e2dd;border-radius:8px;padding:12px;break-inside:avoid}.card h3{font-size:0.88rem;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #eee}.row{font-size:0.77rem;padding:2px 6px;margin-bottom:1px;border-radius:3px;display:flex;justify-content:space-between}.grp{color:#888;font-size:0.7rem}.sin{margin-top:20px;padding-top:14px;border-top:2px solid #e5e2dd}.sin h3{color:#c0392b;font-size:0.9rem}.no-print{text-align:center;margin-bottom:14px}@media print{.no-print{display:none}}</style></head><body><div class="no-print"><button onclick="window.print()" style="padding:7px 22px;border:1px solid #ccc;border-radius:6px;cursor:pointer">Imprimir</button></div><h1>${title}</h1><p class="subtitle">${new Date().toLocaleDateString('es-CL',{day:'numeric',month:'long',year:'numeric'})} • ${guests.length} invitados • ${tables.length} mesas</p><div class="grid">`;
+  sorted.forEach(t => {
+    html += `<div class="card"><h3>${t.name} <span style="color:#888;font-weight:normal">(${t.guestIds.length})</span></h3>`;
+    t.guestIds.forEach(gid => { const g = guests.find(x => x.id === gid); if (!g) return; const bg = groupColors[getGroupColor(g.group)] || '#f5f5f5'; html += `<div class="row" style="background:${bg}"><span>${g.fullName}</span><span class="grp">${g.group}</span></div>`; });
+    if (t.guestIds.length === 0) html += '<div style="color:#999;font-size:0.8rem;text-align:center;padding:8px">Mesa vacía</div>';
+    html += '</div>';
+  });
+  html += '</div>';
+  if (unassigned.length > 0) {
+    html += `<div class="sin"><h3>Sin mesa (${unassigned.length})</h3>`;
+    unassigned.forEach(g => { const bg = groupColors[getGroupColor(g.group)] || '#f5f5f5'; html += `<div class="row" style="background:${bg}"><span>${g.fullName}</span><span class="grp">${g.group}</span></div>`; });
+    html += '</div>';
+  }
+  html += '</body></html>';
+  const blob = new Blob([html], { type: 'text/html' });
+  const win = window.open(URL.createObjectURL(blob), '_blank');
+  if (!win) showToast('Popup bloqueado', 'warning');
+}
+
+function exportJSON() {
+  const data = { version: 1, exportDate: new Date().toISOString(), guests, tables, tableCounter };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `estado_civil_${new Date().toISOString().slice(0,10)}.json`; a.click();
+  showToast('Estado exportado como JSON');
+}
+
+document.getElementById('jsonInput').addEventListener('change', function(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data.guests || !data.tables) throw new Error('Formato inválido');
+      showConfirmModal('Cargar estado?', `${data.guests.length} invitados y ${data.tables.length} mesas. Reemplaza el estado actual.`, 'Cargar', () => {
+        saveUndo(); guests = data.guests; tables = data.tables;
+        tables.forEach(t => { if (!t.shape) t.shape = 'round'; });
+        tableCounter = data.tableCounter || 0;
+        groupNames = [...new Set(guests.map(g => g.group).filter(Boolean))].sort();
+        saveState(); renderAll(); zoomFit();
+        showToast(`Cargado: ${guests.length} invitados, ${tables.length} mesas`, 'success');
+      });
+    } catch (err) { showToast('Error al cargar JSON: ' + err.message, 'error'); }
+  };
+  reader.readAsText(file); e.target.value = '';
+});
+
+function resetAll() {
+  showConfirmModal('Resetear todo?', `Esto eliminará ${tables.length} mesas y desasignará todos los invitados.`, 'Sí, eliminar todo', () => {
+    saveUndo(); tables = []; tableCounter = 0; saveState(); renderAll(); showToast('Todo reseteado');
+  }, true);
+}
+
+// ============ TABLE DRAGGING ============
+let draggingTable = null, tableOffsetX = 0, tableOffsetY = 0, tableDragStartX = 0, tableDragStartY = 0, tableDragged = false;
+
+function startTableDrag(e, tableId) {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  const table = tables.find(t => t.id === tableId); if (!table) return;
+  draggingTable = table; tableDragStartX = e.clientX; tableDragStartY = e.clientY; tableDragged = false;
+  const rect = e.currentTarget.closest('.floor-table').getBoundingClientRect();
+  tableOffsetX = (e.clientX - rect.left) / scale; tableOffsetY = (e.clientY - rect.top) / scale;
+  document.addEventListener('mousemove', onTableDrag); document.addEventListener('mouseup', stopTableDrag);
+}
+function onTableDrag(e) {
+  if (!draggingTable) return;
+  if (Math.abs(e.clientX - tableDragStartX) > 5 || Math.abs(e.clientY - tableDragStartY) > 5) tableDragged = true;
+  const floorRect = floorPlan.getBoundingClientRect();
+  draggingTable.x = Math.max(0, Math.round((e.clientX - floorRect.left) / scale - tableOffsetX));
+  draggingTable.y = Math.max(0, Math.round((e.clientY - floorRect.top) / scale - tableOffsetY));
+  const el = document.querySelector(`[data-table-id="${draggingTable.id}"]`);
+  if (el) { el.style.left = draggingTable.x + 'px'; el.style.top = draggingTable.y + 'px'; }
+}
+function stopTableDrag() {
+  if (draggingTable) { saveState(); renderAll(); }
+  draggingTable = null; tableDragged = false;
+  document.removeEventListener('mousemove', onTableDrag); document.removeEventListener('mouseup', stopTableDrag);
+}
+
+// ============ GUEST DRAG & DROP ============
+let draggedGuestId = null;
+function onGuestDragStart(e, guestId) {
+  draggedGuestId = guestId;
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', guestId);
+  const guest = guests.find(g => g.id === guestId);
+  if (guest) {
+    const dragEl = document.createElement('div');
+    dragEl.style.cssText = 'position:fixed;top:-1000px;left:-1000px;padding:6px 12px;border-radius:8px;background:white;border:2px solid var(--accent);box-shadow:0 4px 12px rgba(0,0,0,0.2);font-size:0.78rem;font-weight:500;white-space:nowrap;font-family:inherit;color:#2c2c2c;z-index:9999';
+    dragEl.textContent = guest.fullName; document.body.appendChild(dragEl);
+    e.dataTransfer.setDragImage(dragEl, dragEl.offsetWidth / 2, dragEl.offsetHeight / 2);
+    requestAnimationFrame(() => requestAnimationFrame(() => dragEl.remove()));
+  }
+  requestAnimationFrame(() => e.target.classList.add('dragging'));
+}
+function onGuestDragEnd(e) { e.target.classList.remove('dragging'); draggedGuestId = null; document.querySelectorAll('.drag-over, .partner-highlight').forEach(el => el.classList.remove('drag-over', 'partner-highlight')); }
+function onTableDragOver(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+function onTableDragEnter(e, tableId) { e.preventDefault(); document.querySelector(`[data-table-id="${tableId}"]`)?.classList.add('drag-over'); }
+function onTableDragLeave(e, tableId) { const card = document.querySelector(`[data-table-id="${tableId}"]`); if (card && !card.contains(e.relatedTarget)) card.classList.remove('drag-over'); }
+function onTableDrop(e, targetTableId) {
+  e.preventDefault(); e.stopPropagation();
+  const guestId = e.dataTransfer.getData('text/plain') || draggedGuestId;
+  if (!guestId) return;
+  const targetTable = tables.find(t => t.id === targetTableId); if (!targetTable) return;
+  const maxSize = getTableCapacity(targetTable);
+  if (targetTable.guestIds.length >= maxSize && !targetTable.guestIds.includes(guestId)) {
+    showToast(`Mesa llena (máx ${maxSize}). Usa +/− para cambiar la capacidad.`, 'warning'); return;
+  }
+  saveUndo();
+  tables.forEach(t => { t.guestIds = t.guestIds.filter(id => id !== guestId); });
+  if (!targetTable.guestIds.includes(guestId)) targetTable.guestIds.push(guestId);
+  document.querySelectorAll('.drag-over, .partner-highlight').forEach(el => el.classList.remove('drag-over', 'partner-highlight'));
+  saveState(); renderAll();
+}
+function onSidebarDrop(e) {
+  e.preventDefault();
+  const guestId = e.dataTransfer.getData('text/plain') || draggedGuestId;
+  if (!guestId) return;
+  tables.forEach(t => { t.guestIds = t.guestIds.filter(id => id !== guestId); });
+  saveState(); renderAll();
+}
+
+// ============ HELPERS ============
+function guestDisplayName(g) { return g.nickname || g.fullName; }
+function getPartnerDisplay(g) {
+  if (!g.partnerId) return '';
+  const partner = guests.find(x => x.id === g.partnerId); if (!partner) return '';
+  return `<span class="guest-partner-link">con ${partner.nickname || partner.fullName.split(' ')[0]}</span>`;
+}
+function guestBadges(g) {
+  let b = '';
+  if (g.isChild) b += '<span class="guest-badge" style="background:#fff3cd" title="Niño">👶</span>';
+  if (g.isPartner) b += '<span class="guest-badge" style="background:#f5dce8" title="Pareja">+1</span>';
+  if (g.isPending) b += '<span class="guest-badge pendiente" title="' + (g.estado||'Pendiente') + '">⏳</span>';
+  return b;
+}
+function getInitials(g) {
+  if (g.nickname) return g.nickname;
+  const parts = g.fullName.replace(/\[.*?\]/g, '?').split(' ').filter(Boolean);
+  if (parts.length >= 2) return parts[0] + ' ' + parts[1][0] + '.';
+  return g.fullName;
+}
+
+// ============ SIDEBAR RENDER ============
+function renderTableList() {
+  const body = document.getElementById('tableListBody');
+  document.getElementById('tableListCount').textContent = tables.length;
+  body.innerHTML = '';
+  if (tables.length === 0) { body.innerHTML = '<div style="text-align:center;color:#999;padding:8px;font-size:0.78rem">Sin mesas</div>'; return; }
+  [...tables].sort((a, b) => a.name.localeCompare(b.name)).forEach(t => {
+    const cap = getTableCapacity(t), count = t.guestIds.length;
+    let countClass = count > cap ? 'warning' : (count >= Math.max(1, cap - 2) ? 'ok' : '');
+    const card = document.createElement('div');
+    card.className = `sidebar-table${t.isNovios ? ' novios' : ''}`;
+    card.setAttribute('data-sidebar-table', t.id);
+    card.ondragover = (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; };
+    card.ondragenter = (e) => { e.preventDefault(); card.classList.add('drag-over'); };
+    card.ondragleave = (e) => { if (!card.contains(e.relatedTarget)) card.classList.remove('drag-over'); };
+    card.ondrop = (e) => { card.classList.remove('drag-over'); onTableDrop(e, t.id); };
+    const header = document.createElement('div');
+    header.className = 'sidebar-table-header';
+    header.innerHTML = `<span class="st-name" onclick="scrollToTable('${t.id}')">${t.name}</span><span class="st-cap-controls"><button class="cap-btn" onclick="event.stopPropagation();changeTableCapacity('${t.id}',-1)">−</button><span class="st-count ${countClass}">${count}/${cap}</span><button class="cap-btn" onclick="event.stopPropagation();changeTableCapacity('${t.id}',1)">+</button></span>`;
+    card.appendChild(header);
+    const tbody = document.createElement('div');
+    tbody.className = 'sidebar-table-body';
+    if (t.guestIds.length === 0) { tbody.innerHTML = '<div class="drop-placeholder-sm">Arrastra invitados aquí</div>'; }
+    else {
+      t.guestIds.forEach(gid => {
+        const g = guests.find(x => x.id === gid); if (!g) return;
+        const div = document.createElement('div');
+        div.className = `guest-card ${getGroupColor(g.group)}`;
+        div.draggable = true; div.ondragstart = (e) => onGuestDragStart(e, g.id); div.ondragend = onGuestDragEnd;
+        div.innerHTML = `<div class="guest-info"><span class="guest-name">${g.fullName}</span></div><div class="guest-badges">${guestBadges(g)}</div>`;
+        tbody.appendChild(div);
+      });
+    }
+    card.appendChild(tbody);
+    body.appendChild(card);
+  });
+}
+
+function scrollToTable(tableId) {
+  const el = document.querySelector(`[data-table-id="${tableId}"]`); if (!el) return;
+  const containerRect = floorContainer.getBoundingClientRect();
+  const tableX = parseInt(el.style.left) || 0, tableY = parseInt(el.style.top) || 0;
+  panX = containerRect.width / 2 - tableX * scale - 90; panY = containerRect.height / 2 - tableY * scale - 60;
+  updateFloorTransform(); el.classList.add('selected'); setTimeout(() => el.classList.remove('selected'), 1500);
+}
+
+function renderFilters() {
+  const row = document.getElementById('filterRow'); row.innerHTML = '';
+  const todosBtn = document.createElement('button'); todosBtn.className = 'filter-btn meta'; todosBtn.textContent = 'Todos';
+  todosBtn.onclick = () => { groupNames.forEach(g => activeFilters.add(g)); renderSidebar(); renderFilters(); };
+  row.appendChild(todosBtn);
+  const ningunoBtn = document.createElement('button'); ningunoBtn.className = 'filter-btn meta'; ningunoBtn.textContent = 'Ninguno';
+  ningunoBtn.onclick = () => { activeFilters.clear(); renderSidebar(); renderFilters(); };
+  row.appendChild(ningunoBtn);
+  groupNames.forEach(g => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn' + (activeFilters.has(g) ? ' active' : ''); btn.textContent = g;
+    btn.onclick = () => { if (activeFilters.has(g)) activeFilters.delete(g); else activeFilters.add(g); renderSidebar(); renderFilters(); };
+    row.appendChild(btn);
+  });
+}
+
+function renderSidebar() {
+  const list = document.getElementById('guestList');
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const search = norm(document.getElementById('searchInput').value);
+  let unassigned = getUnassignedGuests();
+  if (search) unassigned = unassigned.filter(g => norm(g.fullName).includes(search) || (g.nickname && norm(g.nickname).includes(search)) || norm(g.group).includes(search));
+  if (activeFilters.size > 0) unassigned = unassigned.filter(g => activeFilters.has(g.group));
+  unassigned.sort((a, b) => { const ga = a.group||'zzz', gb = b.group||'zzz'; return ga !== gb ? ga.localeCompare(gb) : a.fullName.localeCompare(b.fullName); });
+  document.getElementById('unassignedCount').textContent = getUnassignedGuests().length;
+  list.innerHTML = ''; list.ondragover = (e) => e.preventDefault(); list.ondrop = onSidebarDrop;
+
+  if (unassigned.length === 0 && guests.length > 0 && !search) {
+    list.innerHTML = '<div style="text-align:center;color:#999;padding:20px;font-size:0.82rem">✓ Todos asignados</div>';
+  } else {
+    unassigned.forEach(g => {
+      const card = document.createElement('div');
+      card.className = `guest-card ${getGroupColor(g.group)}${g.isPending ? ' is-pending' : ''}`;
+      card.draggable = true; card.ondragstart = (e) => onGuestDragStart(e, g.id); card.ondragend = onGuestDragEnd;
+      const sec = g.nickname ? `<span class="guest-subname">(${g.nickname})</span>` : '';
+      card.innerHTML = `<div class="guest-info"><span class="guest-name">${g.fullName}</span>${sec}${getPartnerDisplay(g)}</div><span class="guest-group">${g.group}</span><div class="guest-badges">${guestBadges(g)}</div>`;
+      list.appendChild(card);
+    });
+  }
+
+  if (search) {
+    const assignedIds = new Set(tables.flatMap(t => t.guestIds));
+    let assignedMatches = guests.filter(g => assignedIds.has(g.id) && (norm(g.fullName).includes(search) || (g.nickname && norm(g.nickname).includes(search)) || norm(g.group).includes(search)));
+    if (activeFilters.size > 0) assignedMatches = assignedMatches.filter(g => activeFilters.has(g.group));
+    if (assignedMatches.length > 0) {
+      const header = document.createElement('div');
+      header.style.cssText = 'padding:6px 8px;font-size:0.72rem;color:var(--text-muted);font-weight:600;border-top:1px solid var(--border);margin-top:4px';
+      header.textContent = `En mesas (${assignedMatches.length})`;
+      list.appendChild(header);
+      assignedMatches.forEach(g => {
+        const table = tables.find(t => t.guestIds.includes(g.id));
+        const card = document.createElement('div');
+        card.className = `guest-card ${getGroupColor(g.group)} assigned`; card.draggable = true;
+        card.ondragstart = (e) => onGuestDragStart(e, g.id); card.ondragend = onGuestDragEnd;
+        card.onclick = () => { if (table) scrollToTable(table.id); };
+        card.innerHTML = `<div class="guest-info"><span class="guest-name">${g.fullName}</span></div><span class="guest-mesa-tag">${table ? table.name : ''}</span>`;
+        list.appendChild(card);
+      });
+    }
+    if (unassigned.length === 0 && (!assignedMatches || assignedMatches.length === 0)) {
+      list.innerHTML = `<div style="text-align:center;color:#999;padding:20px;font-size:0.82rem">No se encontraron resultados</div>`;
+    }
+  }
+}
+
+// ============ FLOOR RENDER ============
+function renderAll() { renderSidebar(); renderFloor(); renderStats(); renderFilters(); renderTableList(); document.getElementById('emptyState').style.display = (tables.length === 0 && guests.length === 0) ? 'block' : 'none'; }
+function renderStats() {
+  const assigned = tables.reduce((sum, t) => sum + t.guestIds.length, 0);
+  document.getElementById('statTotal').textContent = `${guests.length} invitados`;
+  document.getElementById('statAssigned').textContent = `${assigned} asignados`;
+  document.getElementById('statUnassigned').textContent = `${guests.length - assigned} sin mesa`;
+  document.getElementById('statTables').textContent = `${tables.length} mesas`;
+}
+
+function renderFloor() {
+  document.querySelectorAll('.floor-table').forEach(el => el.remove());
+  tables.forEach(table => {
+    const cap = getTableCapacity(table), count = table.guestIds.length;
+    let countClass = count > cap ? 'warning' : (count >= Math.max(1, cap - 2) ? 'ok' : '');
+    const isNovios = table.isNovios, isRectangular = !isNovios && table.shape === 'rectangular';
+    const seatSize = 52, tableW = isNovios ? 380 : (isRectangular ? 200 : 120), tableH = isNovios ? 80 : (isRectangular ? 70 : 120);
+    const seatRadius = (isNovios || isRectangular) ? 0 : 95;
+    const containerPad = seatSize / 2 + 4;
+    const el = document.createElement('div');
+    el.className = `floor-table${isNovios ? ' novios' : ''}${isRectangular ? ' rectangular' : ''}`;
+    el.setAttribute('data-table-id', table.id);
+    el.style.left = (table.x || 100) + 'px'; el.style.top = (table.y || 100) + 'px';
+    el.style.width = (tableW + containerPad * 2) + 'px';
+    el.style.height = ((isNovios || isRectangular) ? (tableH + containerPad * 2 + (count > 0 ? seatSize : 0)) : (tableW + containerPad * 2)) + 'px';
+    el.ondragover = onTableDragOver;
+    el.ondragenter = (e) => onTableDragEnter(e, table.id);
+    el.ondragleave = (e) => onTableDragLeave(e, table.id);
+    el.ondrop = (e) => onTableDrop(e, table.id);
+
+    const surface = document.createElement('div');
+    surface.className = 'table-surface';
+    surface.style.position = 'absolute'; surface.style.left = containerPad + 'px'; surface.style.top = containerPad + 'px';
+    if (!isNovios) {
+      if (count === 0) surface.style.borderColor = '#ccc';
+      else if (count > cap) surface.style.borderColor = 'var(--danger)';
+      else if (count >= cap - 2) surface.style.borderColor = 'var(--success)';
+    }
+    surface.onmousedown = (e) => startTableDrag(e, table.id);
+    surface.onclick = (e) => {
+      if (!tableDragged) {
+        const ft = el, wasActive = ft.classList.contains('show-delete');
+        document.querySelectorAll('.floor-table.show-delete').forEach(f => f.classList.remove('show-delete'));
+        document.querySelectorAll('.seat.show-remove').forEach(s => s.classList.remove('show-remove'));
+        if (!wasActive) ft.classList.add('show-delete');
+      }
+    };
+    surface.oncontextmenu = (e) => { e.preventDefault(); if (!isNovios) { table.shape = table.shape === 'rectangular' ? 'round' : 'rectangular'; saveState(); renderAll(); } };
+    surface.onmouseenter = (e) => showTableTooltip(table.id, e);
+    surface.onmousemove = (e) => { if (tooltipEl) { tooltipEl.style.left = (e.clientX + 12) + 'px'; tooltipEl.style.top = (e.clientY + 12) + 'px'; } };
+    surface.onmouseleave = hideTableTooltip;
+    surface.innerHTML = `<span class="table-name-label" onclick="event.stopPropagation();renameTable('${table.id}')">${table.name}</span><span class="table-cap-controls"><button class="cap-btn-floor" onclick="event.stopPropagation();changeTableCapacity('${table.id}',-1)">−</button><span class="table-count ${countClass}">${count}/${cap}</span><button class="cap-btn-floor" onclick="event.stopPropagation();changeTableCapacity('${table.id}',1)">+</button></span>`;
+    el.appendChild(surface);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'table-delete-btn'; delBtn.innerHTML = '&#x2715;';
+    delBtn.onclick = () => deleteTable(table.id);
+    el.appendChild(delBtn);
+
+    if (count > 0) {
+      const centerX = containerPad + tableW / 2, centerY = containerPad + tableH / 2;
+      table.guestIds.forEach((gid, i) => {
+        const g = guests.find(x => x.id === gid); if (!g) return;
+        const colorClass = getGroupColor(g.group);
+        let seatX, seatY;
+        if (isNovios || isRectangular) {
+          const totalTop = Math.ceil(count / 2), totalBottom = count - totalTop;
+          if (i < totalTop) { const sp = tableW / (totalTop + 1); seatX = containerPad + sp * (i + 1) - seatSize / 2; seatY = containerPad - seatSize / 2 - 2; }
+          else { const bi = i - totalTop, sp = tableW / (totalBottom + 1); seatX = containerPad + sp * (bi + 1) - seatSize / 2; seatY = containerPad + tableH - seatSize / 2 + 2; }
+        } else {
+          const angle = (2 * Math.PI * i / count) - Math.PI / 2;
+          seatX = centerX + seatRadius * Math.cos(angle) - seatSize / 2;
+          seatY = centerY + seatRadius * Math.sin(angle) - seatSize / 2;
+        }
+        const seat = document.createElement('div');
+        seat.className = `seat ${colorClass}${g.isPending ? ' is-pending' : ''}`;
+        seat.style.left = seatX + 'px'; seat.style.top = seatY + 'px';
+        seat.draggable = true;
+        seat.onmouseenter = (e) => showSeatTooltip(g.id, table.id, e);
+        seat.onmousemove = (e) => positionSeatTooltip(e);
+        seat.onmouseleave = hideSeatTooltip;
+        seat.ondragstart = (e) => { hideSeatTooltip(); onGuestDragStart(e, g.id); };
+        seat.ondragend = onGuestDragEnd;
+        seat.textContent = getInitials(g);
+        seat.onclick = (e) => { e.stopPropagation(); const wasActive = seat.classList.contains('show-remove'); document.querySelectorAll('.seat.show-remove').forEach(s => s.classList.remove('show-remove')); document.querySelectorAll('.floor-table.show-delete').forEach(ft => ft.classList.remove('show-delete')); if (!wasActive) seat.classList.add('show-remove'); };
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'seat-remove'; removeBtn.innerHTML = '&#x2715;';
+        removeBtn.onclick = (e) => { e.stopPropagation(); removeGuestFromTable(g.id); };
+        seat.appendChild(removeBtn);
+        el.appendChild(seat);
+      });
+    }
+    floorPlan.appendChild(el);
+  });
+}
+
+// ============ TOAST ============
+function showToast(msg, type) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast' + (type ? ` ${type}` : '');
+  t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.seat') && !e.target.closest('.table-delete-btn')) {
+    document.querySelectorAll('.seat.show-remove').forEach(s => s.classList.remove('show-remove'));
+    document.querySelectorAll('.floor-table.show-delete').forEach(f => f.classList.remove('show-delete'));
+  }
+});
+
+// ============ INIT ============
+loadState();
+initVenueElements();
+renderAll();
+zoomFit();
+updateCloudUI();
+if (CLOUD_URL) startCloudPolling();
+if (guests.length > 0) showToast(`Cargado: ${guests.length} invitados, ${tables.length} mesas`);
+</script>
+</body>
+</html>
